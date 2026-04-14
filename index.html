@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>품목별 출고 현황 대시보드</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 p-6">
+    <div class="max-w-7xl mx-auto">
+        <header class="flex justify-between items-center mb-8 pb-4 border-b border-slate-200">
+            <div>
+                <h1 class="text-2xl font-bold text-slate-800">품목별 출고 분석 모니터링</h1>
+                <p class="text-slate-500 text-sm">ERP 데이터 기반 실시간 출고 집계</p>
+            </div>
+            <div id="lastUpdated" class="text-xs text-slate-400">데이터 로딩 중...</div>
+        </header>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                <h2 class="text-slate-400 text-xs font-semibold uppercase tracking-wider">총 출고 수량</h2>
+                <p id="totalOutQty" class="text-3xl font-bold text-blue-600 mt-1">-</p>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                <h2 class="text-slate-400 text-xs font-semibold uppercase tracking-wider">출고 품목 가짓수</h2>
+                <p id="itemCount" class="text-3xl font-bold text-slate-800 mt-1">-</p>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                <h2 class="text-slate-400 text-xs font-semibold uppercase tracking-wider">최대 출고 품목</h2>
+                <p id="topItem" class="text-lg font-bold text-slate-800 mt-1 truncate">분석 중...</p>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                <h3 class="text-slate-700 font-bold mb-4">품목별 출고 수량 (Top 10)</h3>
+                <div class="h-[400px]">
+                    <canvas id="barChart"></canvas>
+                </div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-sm border border-slate-100">
+                <h3 class="text-slate-700 font-bold mb-4">출고 비중 분석</h3>
+                <div class="h-[400px] flex justify-center">
+                    <canvas id="pieChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 사용자의 구글 앱스 스크립트 URL을 여기에 입력하세요
+        const GAS_URL = "https://script.google.com/macros/s/AKfycbwLzrOnXWUTqPA1DmJxE2-ot611OdVCMrHtSogf-mJOPRGGjjmylHPVg7BFHY7obdLl/exec";
+
+        async function initDashboard() {
+            try {
+                const response = await fetch(GAS_URL);
+                const data = await response.json();
+                
+                // 데이터 정렬 (출고수량 내림차순)
+                data.sort((a, b) => b.출고수량 - a.출고수량);
+
+                updateKPI(data);
+                renderCharts(data);
+                document.getElementById('lastUpdated').innerText = `최종 업데이트: ${new Date().toLocaleString()}`;
+            } catch (error) {
+                console.error("데이터 로딩 실패:", error);
+                alert("데이터를 불러오지 못했습니다. GAS URL 및 시트 설정을 확인해주세요.");
+            }
+        }
+
+        function updateKPI(data) {
+            const total = data.reduce((sum, row) => sum + Number(row.출고수량), 0);
+            const count = data.length;
+            const topItemName = data[0].품목코드;
+
+            document.getElementById('totalOutQty').innerText = total.toLocaleString() + ' 개';
+            document.getElementById('itemCount').innerText = count.toLocaleString() + ' 종';
+            document.getElementById('topItem').innerText = topItemName;
+        }
+
+        function renderCharts(data) {
+            const topData = data.slice(0, 10); // 상위 10개만 표시
+            const labels = topData.map(row => row.품목코드);
+            const values = topData.map(row => row.출고수량);
+
+            // 공통 컬러 팔레트
+            const colors = [
+                '#3b82f6', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6',
+                '#ec4899', '#06b6d4', '#f97316', '#64748b', '#14b8a6'
+            ];
+
+            // 바 차트
+            new Chart(document.getElementById('barChart'), {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: '출고수량',
+                        data: values,
+                        backgroundColor: colors,
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true } }
+                }
+            });
+
+            // 파이 차트
+            new Chart(document.getElementById('pieChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: labels.slice(0, 5), // 비중은 상위 5개만
+                    datasets: [{
+                        data: values.slice(0, 5),
+                        backgroundColor: colors.slice(0, 5),
+                        hoverOffset: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom' }
+                    }
+                }
+            });
+        }
+
+        initDashboard();
+    </script>
+</body>
+</html>
